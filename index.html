@@ -129,13 +129,17 @@ body{
 
 .doc-card{
   display:flex; align-items:center; gap:10px; background:#182842; border-radius:12px; padding:10px 12px;
-  border:1px solid var(--border);
+  border:1px solid var(--border); cursor:pointer; transition:all .15s;
 }
+.doc-card:hover{background:#1e3252; border-color:var(--teal);}
+.doc-card:active{transform:scale(0.98);}
 .doc-icon{width:34px; height:34px; border-radius:8px; background:rgba(255,107,107,0.15); color:var(--coral); display:flex; align-items:center; justify-content:center; flex-shrink:0;}
 .doc-meta{flex:1; min-width:0;}
 .doc-title{font-size:12.5px; font-weight:600;}
 .doc-sub{font-size:10.5px; color:var(--text-dim);}
 .doc-dl{color:var(--teal); flex-shrink:0;}
+.doc-provisional .doc-icon{background:rgba(255,184,77,0.15); color:var(--amber);}
+.doc-provisional .doc-sub{color:var(--amber);}
 
 /* TYPING INDICATOR */
 .typing-bubble{background:var(--bot-bubble); border-radius:14px; border-top-left-radius:4px; padding:11px 14px; display:flex; gap:4px; width:fit-content;}
@@ -200,6 +204,7 @@ body{
   .intro{max-width:340px;}
 }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
 
@@ -284,6 +289,108 @@ const msgInput = document.getElementById('msgInput');
 const sendBtn = document.getElementById('sendBtn');
 
 let state = { turnover: 340000, taxRate: 0.01, filed: false, taxPaid: false };
+
+const BUSINESS_NAME = 'Adaeze Fashion Hub';
+const TAX_ID = '12345678901';
+const PERIOD_LABEL = 'August 2026';
+
+function downloadCertificatePDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'pt', format:'a4' });
+  const tax = Math.round(state.turnover * state.taxRate);
+  const status = state.taxPaid ? 'VERIFIED — FILED ON REV360' : 'PROVISIONAL — PAYMENT PENDING';
+  const statusColor = state.taxPaid ? [126,217,87] : [255,184,77];
+  const genDate = new Date().toLocaleDateString('en-NG',{day:'numeric',month:'long',year:'numeric'});
+
+  doc.setFillColor(10,22,40);
+  doc.rect(0,0,595,842,'F');
+
+  doc.setFillColor(0,161,223);
+  doc.roundedRect(40,40,36,36,8,8,'F');
+  doc.setTextColor(8,19,31);
+  doc.setFont('helvetica','bold'); doc.setFontSize(18);
+  doc.text('T', 58, 64, {align:'center'});
+
+  doc.setTextColor(232,244,248);
+  doc.setFont('helvetica','bold'); doc.setFontSize(20);
+  doc.text('TreKord', 88, 58);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  doc.setTextColor(143,169,189);
+  doc.text('Tax & Compliance Certificate', 88, 74);
+
+  doc.setDrawColor(40,60,85);
+  doc.line(40, 100, 555, 100);
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(14);
+  doc.setTextColor(232,244,248);
+  doc.text('Compliance Summary', 40, 135);
+
+  const rows = [
+    ['Business name', BUSINESS_NAME],
+    ['Tax ID (NIN)', TAX_ID],
+    ['Filing period', PERIOD_LABEL],
+    ['Reported turnover', fmt(state.turnover)],
+    ['Tax band', 'Growth Seller (presumptive)'],
+    ['Rate applied', '1% of turnover (above ₦12,000,000/yr exemption)'],
+    ['Presumptive tax', fmt(tax)],
+    ['Filing method', 'Rev360, via TreKord (Tax Consultant authorization)'],
+  ];
+  let y = 165;
+  rows.forEach(([label, value])=>{
+    doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
+    doc.setTextColor(143,169,189);
+    doc.text(label, 40, y);
+    doc.setFont('helvetica','bold');
+    doc.setTextColor(232,244,248);
+    doc.text(String(value), 250, y);
+    y += 26;
+  });
+
+  doc.setFillColor(...statusColor);
+  doc.roundedRect(40, y+10, 515, 40, 8, 8, 'F');
+  doc.setTextColor(8,19,31);
+  doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  doc.text(status, 297.5, y+34, {align:'center'});
+
+  y += 80;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9);
+  doc.setTextColor(93,117,144);
+  doc.text('This certificate reflects turnover and tax figures reported through TreKord.', 40, y);
+  doc.text('Share with banks, POS providers, or loan applications as proof of tax compliance.', 40, y+14);
+  doc.text('Generated ' + genDate + ' · TreKord Compliance Engine · Prototype document, not an official NRS certificate.', 40, y+34);
+
+  doc.save(`TreKord_Certificate_${PERIOD_LABEL.replace(' ','_')}.pdf`);
+}
+
+function certificateCardHTML(){
+  const tax = Math.round(state.turnover * state.taxRate);
+  if(state.taxPaid){
+    return `<div class="doc-card" onclick="downloadCertificatePDF()">
+      <div class="doc-icon">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      </div>
+      <div class="doc-meta">
+        <div class="doc-title">TreKord_Certificate_Aug2026.pdf</div>
+        <div class="doc-sub">Verified · Tax ID (NIN) ${TAX_ID} · Tap to download</div>
+      </div>
+      <div class="doc-dl">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+      </div>
+    </div>`;
+  }
+  return `<div class="doc-card doc-provisional" onclick="downloadCertificatePDF()">
+    <div class="doc-icon">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+    </div>
+    <div class="doc-meta">
+      <div class="doc-title">TreKord_Certificate_Aug2026.pdf (provisional)</div>
+      <div class="doc-sub">Pay ${fmt(tax)} to verify · Tap to preview &amp; download</div>
+    </div>
+    <div class="doc-dl">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+    </div>
+  </div>`;
+}
 
 function fmt(n){ return '₦' + Math.round(n).toLocaleString('en-NG'); }
 function now(){ return new Date().toLocaleTimeString('en-NG',{hour:'numeric',minute:'2-digit'}); }
@@ -419,6 +526,7 @@ async function flowTax(){
       ${status}
     </div>
   `);
+  await botCard(certificateCardHTML(), 450);
   setQuickReplies(state.taxPaid ? [
     {label:'📄 Get certificate', action:'certificate'},
     {label:'🏠 Main menu', action:'menu'},
@@ -441,10 +549,11 @@ async function flowPay(){
       <div class="row"><span>Amount</span><span>${fmt(tax)}</span></div>
       <div class="row"><span>Period</span><span style="font-family:inherit;">August 2026</span></div>
       <div class="divider-line"></div>
-      <div style="color:var(--text-dim); font-size:12px;">Your August filing is now complete and linked to your TIN.</div>
+      <div style="color:var(--text-dim); font-size:12px;">Filed on Rev360 under your Tax ID (NIN), via TreKord's consultant authorization.</div>
     </div>
   `);
   scrollDown();
+  await botCard(certificateCardHTML(), 500);
   setQuickReplies([
     {label:'📄 Get certificate', action:'certificate'},
     {label:'🏠 Main menu', action:'menu'},
@@ -452,21 +561,10 @@ async function flowPay(){
 }
 
 async function flowCertificate(){
-  await botCard(`
-    <div class="doc-card">
-      <div class="doc-icon">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-      </div>
-      <div class="doc-meta">
-        <div class="doc-title">TreKord_Compliance_Aug2026.pdf</div>
-        <div class="doc-sub">Verified · TIN-0294-8871-NG · 210 KB</div>
-      </div>
-      <div class="doc-dl">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-      </div>
-    </div>
-  `);
-  await botSay("Share this with your bank, POS provider, or a loan application any time you need to prove you're tax-compliant. ✅");
+  await botCard(certificateCardHTML());
+  await botSay(state.taxPaid
+    ? "Tap the document above to download your certificate as a PDF — share it with your bank, POS provider, or a loan application any time you need to prove you're tax-compliant. ✅"
+    : "This preview updates live from your turnover. Pay your presumptive tax to switch it from provisional to verified — or tap it now to download the current draft. 📄");
   setQuickReplies([{label:'🏠 Main menu', action:'menu'}]);
 }
 
@@ -485,7 +583,7 @@ async function flowHistory(){
 }
 
 async function flowHelp(){
-  await botSay(`Here's what I can do for you:\n\n🧾 Log sales the moment you make them — just forward the chat\n📊 Track your turnover against Nigeria's tax bands automatically\n💳 Calculate and pay your presumptive tax in one tap\n📄 Give you a compliance certificate for banks & loans\n\nNo spreadsheets. No accountant needed for the basics.`);
+  await botSay(`Here's what I can do for you:\n\n🧾 Log sales the moment you make them — just forward the chat\n📊 Track your turnover against Nigeria's tax bands automatically\n💳 Calculate your presumptive tax (1% above ₦12M/year)\n📄 File it on Rev360 for you, once you authorise TreKord as your Tax Consultant\n\nYour Tax ID is your NIN — no separate TIN to apply for.`);
   setQuickReplies([{label:'🏠 Main menu', action:'menu'}]);
 }
 
