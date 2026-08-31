@@ -206,7 +206,7 @@ body{
 <div class="intro">
   <div class="tag">🟢 Prototype</div>
   <h1>TreKord WhatsApp Bot</h1>
-  <p>This is how sellers capture sales, check tax, and file — all from a WhatsApp chat. Tap the quick replies or type your own message below.</p>
+  <p>This is how sellers capture sales from any social platform, check tax, and file — all from one chat. Tap the quick replies or type your own message below.</p>
 </div>
 
 <div class="device-frame">
@@ -363,9 +363,9 @@ function setQuickReplies(options){
   options.forEach(opt=>{
     const chip = document.createElement('div');
     chip.className = 'qr-chip';
-    chip.textContent = opt.label;
+    chip.innerHTML = opt.icon ? `${icon(opt.icon,13)}<span>${opt.label}</span>` : opt.label;
     chip.addEventListener('click', ()=>{
-      addUserBubble(opt.label);
+      addUserBubble(opt.icon ? `${icon(opt.icon,13)} ${opt.label}` : opt.label);
       quickRepliesEl.innerHTML = '';
       route(opt.action);
     });
@@ -387,10 +387,10 @@ async function route(action){
 async function showMenu(){
   await botSay("What would you like to do?");
   setQuickReplies([
-    {label:'🧾 Log a sale', action:'log'},
-    {label:'📊 Check tax status', action:'tax'},
-    {label:'📁 Filing history', action:'history'},
-    {label:'❓ Help', action:'help'},
+    {icon:'receipt', label:'Log a sale', action:'log'},
+    {icon:'chart', label:'Check tax status', action:'tax'},
+    {icon:'folder', label:'Filing history', action:'history'},
+    {icon:'help', label:'Help', action:'help'},
   ]);
 }
 
@@ -507,7 +507,7 @@ async function processSale(text, sourceGuess){
   desc = desc.charAt(0).toUpperCase() + desc.slice(1);
 
   state.turnover += amount;
-  const source = sourceGuess || (/instagram|ig/i.test(text) ? 'Instagram' : /tiktok/i.test(text) ? 'TikTok' : /facebook|fb/i.test(text) ? 'Facebook' : 'WhatsApp');
+  const source = sourceGuess || (/instagram|ig/i.test(text) ? 'Instagram' : /tiktok/i.test(text) ? 'TikTok' : /facebook|fb/i.test(text) ? 'Facebook' : /\b(x|twitter)\b/i.test(text) ? 'X' : 'WhatsApp');
 
   addBotCard(`
     <div class="info-card">
@@ -560,8 +560,8 @@ function handleUserText(raw){
 async function unknownReply(){
   await botSay(`Hmm, I didn't quite catch that 🤔 Try telling me about a sale (e.g. \"Sold 3 bags for ₦45,000\"), or pick an option below 👇`);
   setQuickReplies([
-    {label:'🧾 Log a sale', action:'log'},
-    {label:'📊 Check tax status', action:'tax'},
+    {icon:'receipt', label:'Log a sale', action:'log'},
+    {icon:'chart', label:'Check tax status', action:'tax'},
     {label:'🏠 Main menu', action:'menu'},
   ]);
 }
@@ -587,7 +587,7 @@ tickClock(); setInterval(tickClock, 30000);
 
 /* ===================== BOOT ===================== */
 (async function boot(){
-  await botSay("👋 Hi Adaeze! I'm your TreKord assistant.\n\nI track your sales from WhatsApp, Instagram, Facebook & TikTok, work out your tax automatically, and file it for you.");
+  await botSay("Hello there 👋🏼 I'm your TreKord assistant.\n\nI track your sales across WhatsApp, Instagram, Facebook, TikTok, X and anywhere else you sell — work out your tax automatically, and file it for you.");
   await showMenu();
 })();
 </script>
