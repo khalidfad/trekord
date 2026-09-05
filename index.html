@@ -288,7 +288,14 @@ const quickRepliesEl = document.getElementById('quickReplies');
 const msgInput = document.getElementById('msgInput');
 const sendBtn = document.getElementById('sendBtn');
 
-let state = { turnover: 340000, taxRate: 0.01, filed: false, taxPaid: false };
+let state = {
+  turnover: 340000, taxRate: 0.01, filed: false, taxPaid: false,
+  channelTotals: { WhatsApp: 129200, Instagram: 88400, TikTok: 47600, Facebook: 40800, X: 34000 },
+  salesLog: [
+    {amount:30000, source:'WhatsApp'}, {amount:22500, source:'Instagram'}, {amount:18000, source:'TikTok'},
+    {amount:75000, source:'WhatsApp'}, {amount:40000, source:'X'}, {amount:14500, source:'Facebook'},
+  ],
+};
 
 const BUSINESS_NAME = 'Adaeze Fashion Hub';
 const TAX_ID = '12345678901';
@@ -489,6 +496,7 @@ async function route(action){
   if(action === 'certificate') return flowCertificate();
   if(action === 'history') return flowHistory();
   if(action === 'help') return flowHelp();
+  if(action === 'tips') return flowTips();
 }
 
 async function showMenu(){
@@ -496,6 +504,7 @@ async function showMenu(){
   setQuickReplies([
     {icon:'receipt', label:'Log a sale', action:'log'},
     {icon:'chart', label:'Check tax status', action:'tax'},
+    {label:'💡 Financial tips', action:'tips'},
     {icon:'folder', label:'Filing history', action:'history'},
     {icon:'help', label:'Help', action:'help'},
   ]);
@@ -583,8 +592,11 @@ async function flowHistory(){
 }
 
 async function flowHelp(){
-  await botSay(`Here's what I can do for you:\n\n🧾 Log sales the moment you make them — just forward the chat\n📊 Track your turnover against Nigeria's tax bands automatically\n💳 Calculate your presumptive tax (1% above ₦12M/year)\n📄 File it on Rev360 for you, once you authorise TreKord as your Tax Consultant\n\nYour Tax ID is your NIN — no separate TIN to apply for.`);
-  setQuickReplies([{label:'🏠 Main menu', action:'menu'}]);
+  await botSay(`Here's what I can do for you:\n\n🧾 Log sales the moment you make them — just forward the chat\n📊 Track your turnover against Nigeria's tax bands automatically\n💡 Turn your sales data into tips on where to focus\n💳 Calculate your presumptive tax (1% above ₦12M/year)\n📄 File it on Rev360 for you, once you authorise TreKord as your Tax Consultant\n\nYour Tax ID is your NIN — no separate TIN to apply for.`);
+  setQuickReplies([
+    {label:'💡 Financial tips', action:'tips'},
+    {label:'🏠 Main menu', action:'menu'},
+  ]);
 }
 
 /* ===================== SALE PARSING ===================== */
@@ -606,6 +618,8 @@ async function processSale(text, sourceGuess){
 
   state.turnover += amount;
   const source = sourceGuess || (/instagram|ig/i.test(text) ? 'Instagram' : /tiktok/i.test(text) ? 'TikTok' : /facebook|fb/i.test(text) ? 'Facebook' : /\b(x|twitter)\b/i.test(text) ? 'X' : 'WhatsApp');
+  state.channelTotals[source] = (state.channelTotals[source] || 0) + amount;
+  state.salesLog.push({ amount, source });
 
   addBotCard(`
     <div class="info-card">
@@ -620,7 +634,55 @@ async function processSale(text, sourceGuess){
   scrollDown();
   setQuickReplies([
     {label:'📊 See tax impact', action:'tax'},
+    {label:'💡 Get tips', action:'tips'},
     {label:'➕ Log another', action:'log'},
+    {label:'🏠 Main menu', action:'menu'},
+  ]);
+}
+
+function generateTips(){
+  const entries = Object.entries(state.channelTotals).filter(([,v]) => v > 0);
+  const total = entries.reduce((s,[,v]) => s+v, 0) || 1;
+  entries.sort((a,b) => b[1]-a[1]);
+  const [topName, topVal] = entries[0];
+  const [lowName, lowVal] = entries[entries.length-1];
+  const topShare = Math.round((topVal/total)*100);
+  const lowShare = Math.round((lowVal/total)*100);
+
+  const count = state.salesLog.length || 1;
+  const avgOrder = Math.round(state.turnover / count);
+  const biggest = state.salesLog.reduce((m,s)=> s.amount>m.amount?s:m, state.salesLog[0] || {amount:0,source:'WhatsApp'});
+  const tax = Math.round(state.turnover * state.taxRate);
+
+  const tips = [];
+
+  tips.push(`<strong>${topName} is your strongest channel</strong> — ${fmt(topVal)} (${topShare}% of sales). Whatever you're doing there (fast replies, clear pricing, product photos) is working — try repeating it on <strong>${lowName}</strong>, which is only pulling ${lowShare}%.`);
+
+  tips.push(`Your average order is <strong>${fmt(avgOrder)}</strong> across ${count} logged sales. Bundling 2–3 items ("buy 2, save 10%") usually lifts this without needing more customers.`);
+
+  tips.push(`Set aside <strong>${fmt(tax)}</strong> (1% of turnover) the moment you get paid, in a separate "tax" balance — so filing day never eats into stock money.`);
+
+  if(biggest.amount > avgOrder*2){
+    tips.push(`Your biggest single sale this month was <strong>${fmt(biggest.amount)}</strong> via ${biggest.source}. High-ticket orders like that are worth a personal follow-up message — repeat customers on big orders are your most valuable ones.`);
+  } else {
+    tips.push(`No single order is dominating your turnover — that's a healthy sign. Keep logging every sale so these tips get sharper each month.`);
+  }
+
+  return tips;
+}
+
+async function flowTips(){
+  const tips = generateTips();
+  const listHtml = tips.map((t,i)=>`<div style="display:flex;gap:8px;margin-bottom:10px;font-size:12.5px;line-height:1.55;color:var(--text);"><span style="color:var(--amber);font-weight:700;flex-shrink:0;">${i+1}.</span><span>${t}</span></div>`).join('');
+  await botCard(`
+    <div class="info-card">
+      <div class="info-title">💡 Tips to grow your sales</div>
+      <div style="color:var(--text-dim); font-size:11.5px; margin-bottom:12px;">Based on what you've logged this month</div>
+      ${listHtml}
+    </div>
+  `, 750);
+  setQuickReplies([
+    {icon:'receipt', label:'Log a sale', action:'log'},
     {label:'🏠 Main menu', action:'menu'},
   ]);
 }
@@ -640,6 +702,9 @@ function handleUserText(raw){
   if(/^(hi|hello|hey|menu|start)/i.test(text)){
     return showMenu();
   }
+  if(/\b(tip|tips|advice|improve|increase sales|grow|boost)\b/i.test(text)){
+    return flowTips();
+  }
   if(/tax|owe|filing status/i.test(text)){
     return flowTax();
   }
@@ -656,10 +721,11 @@ function handleUserText(raw){
 }
 
 async function unknownReply(){
-  await botSay(`Hmm, I didn't quite catch that 🤔 Try telling me about a sale (e.g. \"Sold 3 bags for ₦45,000\"), or pick an option below 👇`);
+  await botSay(`Hmm, I didn't quite catch that 🤔 Try telling me about a sale (e.g. "Sold 3 bags for ₦45,000"), or pick an option below 👇`);
   setQuickReplies([
     {icon:'receipt', label:'Log a sale', action:'log'},
     {icon:'chart', label:'Check tax status', action:'tax'},
+    {label:'💡 Financial tips', action:'tips'},
     {label:'🏠 Main menu', action:'menu'},
   ]);
 }
@@ -685,7 +751,7 @@ tickClock(); setInterval(tickClock, 30000);
 
 /* ===================== BOOT ===================== */
 (async function boot(){
-  await botSay("Hello there 👋🏼 I'm your TreKord assistant.\n\nI track your sales across WhatsApp, Instagram, Facebook, TikTok, X, and anywhere else you sell. I automatically calculate your taxes, then prepare and file them for you.");
+  await botSay("Hello there 👋🏼 I'm your TreKord assistant.\n\nI track your sales across WhatsApp, Instagram, Facebook, TikTok, X and anywhere else you sell — work out your tax automatically, and file it for you.");
   await showMenu();
 })();
 </script>
