@@ -277,6 +277,7 @@ const ICON_PATHS = {
   arrowDown: '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>',
   cornerDownRight: '<polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
   zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  lightbulb: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A6 6 0 1 0 6.5 11.5c.76.76 1.23 1.52 1.41 2.5"/>',
 };
 function icon(name, size=14, sw=2){
   const p = ICON_PATHS[name] || '';
@@ -504,7 +505,7 @@ async function showMenu(){
   setQuickReplies([
     {icon:'receipt', label:'Log a sale', action:'log'},
     {icon:'chart', label:'Check tax status', action:'tax'},
-    {label:'💡 Financial tips', action:'tips'},
+    {icon:'lightbulb', label:'Financial tips', action:'tips'},
     {icon:'folder', label:'Filing history', action:'history'},
     {icon:'help', label:'Help', action:'help'},
   ]);
@@ -594,7 +595,7 @@ async function flowHistory(){
 async function flowHelp(){
   await botSay(`Here's what I can do for you:\n\n🧾 Log sales the moment you make them — just forward the chat\n📊 Track your turnover against Nigeria's tax bands automatically\n💡 Turn your sales data into tips on where to focus\n💳 Calculate your presumptive tax (1% above ₦12M/year)\n📄 File it on Rev360 for you, once you authorise TreKord as your Tax Consultant\n\nYour Tax ID is your NIN — no separate TIN to apply for.`);
   setQuickReplies([
-    {label:'💡 Financial tips', action:'tips'},
+    {icon:'lightbulb', label:'Financial tips', action:'tips'},
     {label:'🏠 Main menu', action:'menu'},
   ]);
 }
@@ -634,7 +635,7 @@ async function processSale(text, sourceGuess){
   scrollDown();
   setQuickReplies([
     {label:'📊 See tax impact', action:'tax'},
-    {label:'💡 Get tips', action:'tips'},
+    {icon:'lightbulb', label:'Get tips', action:'tips'},
     {label:'➕ Log another', action:'log'},
     {label:'🏠 Main menu', action:'menu'},
   ]);
@@ -725,7 +726,7 @@ async function unknownReply(){
   setQuickReplies([
     {icon:'receipt', label:'Log a sale', action:'log'},
     {icon:'chart', label:'Check tax status', action:'tax'},
-    {label:'💡 Financial tips', action:'tips'},
+    {icon:'lightbulb', label:'Financial tips', action:'tips'},
     {label:'🏠 Main menu', action:'menu'},
   ]);
 }
