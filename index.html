@@ -291,6 +291,7 @@ const sendBtn = document.getElementById('sendBtn');
 
 let state = {
   turnover: 340000, taxRate: 0.01, filed: false, taxPaid: false,
+  taxIdVerified: false, awaitingInput: null,
   channelTotals: { WhatsApp: 129200, Instagram: 88400, TikTok: 47600, Facebook: 40800, X: 34000 },
   salesLog: [
     {amount:30000, source:'WhatsApp'}, {amount:22500, source:'Instagram'}, {amount:18000, source:'TikTok'},
@@ -498,9 +499,12 @@ async function route(action){
   if(action === 'history') return flowHistory();
   if(action === 'help') return flowHelp();
   if(action === 'tips') return flowTips();
+  if(action === 'verify_confirm') return verifyConfirm();
+  if(action === 'verify_edit') return verifyEdit();
 }
 
 async function showMenu(){
+  state.awaitingInput = null;
   await botSay("What would you like to do?");
   setQuickReplies([
     {icon:'receipt', label:'Log a sale', action:'log'},
@@ -546,7 +550,53 @@ async function flowTax(){
   ]);
 }
 
+function isValidNIN(s){ return /^\d{11}$/.test(String(s).trim()); }
+
 async function flowPay(){
+  if(!state.taxIdVerified){
+    return flowRequestTaxId();
+  }
+  return processPayment();
+}
+
+async function flowRequestTaxId(){
+  await botCard(`
+    <div class="info-card">
+      <div class="info-title">🔒 Verify Tax ID before filing</div>
+      <div class="row"><span>Tax ID on file</span><span>${TAX_ID}</span></div>
+      <div class="row"><span>Type</span><span style="font-family:inherit;">NIN (individual)</span></div>
+      <div class="divider-line"></div>
+      <div style="color:var(--text-dim); font-size:12px;">TreKord checks this before every filing on Rev360 — a mismatched Tax ID is the most common reason a filing gets rejected.</div>
+    </div>
+  `);
+  setQuickReplies([
+    {label:"✅ Yes, that's correct", action:'verify_confirm'},
+    {label:'✏️ Enter a different NIN', action:'verify_edit'},
+    {label:'🏠 Main menu', action:'menu'},
+  ]);
+}
+
+async function verifyConfirm(){
+  await runVerification(TAX_ID);
+}
+
+async function verifyEdit(){
+  await botSay("No problem — type your 11-digit NIN and I'll verify it before filing.");
+  quickRepliesEl.innerHTML = '';
+  state.awaitingInput = 'nin';
+}
+
+async function runVerification(value){
+  await botSay("Checking that against Rev360's records… 🔎", 500);
+  const t = showTyping();
+  await new Promise(res=>setTimeout(res, 900));
+  removeTyping(t);
+  state.taxIdVerified = true;
+  await botSay(`✅ Tax ID verified: ${value} — matches ${BUSINESS_NAME}.`);
+  return processPayment();
+}
+
+async function processPayment(){
   await botSay("Processing your payment via bank transfer… 💳", 550);
   const tax = Math.round(state.turnover * state.taxRate);
   const t = showTyping();
@@ -559,7 +609,7 @@ async function flowPay(){
       <div class="row"><span>Amount</span><span>${fmt(tax)}</span></div>
       <div class="row"><span>Period</span><span style="font-family:inherit;">August 2026</span></div>
       <div class="divider-line"></div>
-      <div style="color:var(--text-dim); font-size:12px;">Filed on Rev360 under your Tax ID (NIN), via TreKord's consultant authorization.</div>
+      <div style="color:var(--text-dim); font-size:12px;">Filed on Rev360 under your verified Tax ID (NIN), via TreKord's consultant authorization.</div>
     </div>
   `);
   scrollDown();
@@ -700,6 +750,11 @@ function handleUserText(raw){
   if(!text) return;
   addUserBubble(text);
 
+  if(state.awaitingInput === 'nin'){
+    state.awaitingInput = null;
+    return submitNIN(text);
+  }
+
   if(/^(hi|hello|hey|menu|start)/i.test(text)){
     return showMenu();
   }
@@ -719,6 +774,16 @@ function handleUserText(raw){
     return processSale(text, null);
   }
   return unknownReply();
+}
+
+async function submitNIN(value){
+  if(!isValidNIN(value)){
+    await botSay(`"${value}" doesn't look like a valid NIN — it should be exactly 11 digits, numbers only. Try again, or go back to the menu.`);
+    setQuickReplies([{label:'🏠 Main menu', action:'menu'}]);
+    state.awaitingInput = 'nin';
+    return;
+  }
+  return runVerification(value.trim());
 }
 
 async function unknownReply(){
